@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Support Cases Dashboard</h2>
+{% if session.get('user_role') == 'student' %}
+  <a href="{{ url_for('cases.create_case') }}" class="btn">+ Submit New Support Case</a>
+{% endif %}
+<table>
+  <thead>
+    <tr>
+      <th>Ref</th>
+      <th>Subject</th>
+      <th>Category</th>
+      <th>Priority</th>
+      <th>Status</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for case in cases %}
+    <tr>
+      <td>{{ case.reference_code }}</td>
+      <td>{{ case.subject }}</td>
+      <td>{{ case.category }}</td>
+      <td>{{ case.priority }}</td>
+      <td>{{ case.status }}</td>
+      <td><a href="{{ url_for('cases.view_case', case_id=case.id) }}" class="btn">Open</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">No support cases found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
