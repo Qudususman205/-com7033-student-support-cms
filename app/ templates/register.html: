@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Student Account Registration</h2>
+<form method="POST">
+  {{ form.hidden_tag() }}
+  <label>{{ form.full_name.label }}</label>
+  {{ form.full_name() }}
+  <label>{{ form.email.label }}</label>
+  {{ form.email() }}
+  <label>{{ form.password.label }} (Min 10 chars, upper, lower, digit, symbol)</label>
+  {{ form.password() }}
+  {% for err in form.password.errors %}<div class="flash danger">{{ err }}</div>{% endfor %}
+  <label>{{ form.confirm_password.label }}</label>
+  {{ form.confirm_password() }}
+  {% for err in form.confirm_password.errors %}<div class="flash danger">{{ err }}</div>{% endfor %}
+  {{ form.submit() }}
+</form>
+{% endblock %}
