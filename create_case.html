@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Submit New Support Case</h2>
+<form method="POST">
+  {{ form.hidden_tag() }}
+  <label>{{ form.category.label }}</label>
+  {{ form.category() }}
+  <label>{{ form.priority.label }}</label>
+  {{ form.priority() }}
+  <label>{{ form.subject.label }}</label>
+  {{ form.subject() }}
+  <label>{{ form.description.label }}</label>
+  {{ form.description(rows=5) }}
+  {{ form.submit() }}
+</form>
+{% endblock %}
