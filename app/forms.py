@@ -5,8 +5,16 @@ from app.security import validate_password_strength
 
 
 class RegisterForm(FlaskForm):
+    student_number = StringField(
+        "Student ID",
+        validators=[DataRequired(), Length(min=4, max=30)],
+    )
     full_name = StringField(
         "Full Name",
+        validators=[DataRequired(), Length(min=2, max=120)],
+    )
+    course = StringField(
+        "Course / Programme of Study",
         validators=[DataRequired(), Length(min=2, max=120)],
     )
     email = StringField(
@@ -37,12 +45,14 @@ class LoginForm(FlaskForm):
 
 class CreateCaseForm(FlaskForm):
     category = SelectField(
-        "Category",
+        "Support Category",
         choices=[
-            ("Academic", "Academic Support"),
-            ("Wellbeing", "Student Wellbeing & Counselling"),
-            ("Financial", "Financial Aid & Hardship"),
-            ("Technical", "IT & Technical Support"),
+            ("Academic", "Academic"),
+            ("Financial", "Financial"),
+            ("Wellbeing", "Wellbeing"),
+            ("Disability", "Disability"),
+            ("Accommodation", "Accommodation"),
+            ("Other", "Other"),
         ],
         validators=[DataRequired()],
     )
@@ -74,10 +84,10 @@ class StaffUpdateForm(FlaskForm):
     status = SelectField(
         "Case Status",
         choices=[
-            ("Open", "Open"),
+            ("New", "New"),
             ("In Progress", "In Progress"),
             ("Awaiting Student", "Awaiting Student"),
-            ("Resolved", "Resolved"),
+            ("Closed", "Closed"),
         ],
         validators=[DataRequired()],
     )
