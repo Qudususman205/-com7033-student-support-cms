@@ -18,13 +18,18 @@ def register():
     form = RegisterForm()
     if form.validate_on_submit():
         normalized_email = form.email.data.strip().lower()
+        normalized_sid = form.student_number.data.strip().upper()
         if User.query.filter_by(email=normalized_email).first():
             flash("An account with that email already exists.", "danger")
             return render_template("register.html", form=form)
+        if User.query.filter_by(student_number=normalized_sid).first():
+            flash("An account with that Student ID already exists.", "danger")
+            return render_template("register.html", form=form)
 
-        # Always force 'student' role on public registration (STRIDE T-06 mitigation)
         new_user = User(
+            student_number=normalized_sid,
             full_name=form.full_name.data.strip(),
+            course=form.course.data.strip(),
             email=normalized_email,
             role="student",
         )
@@ -35,7 +40,7 @@ def register():
         log_event(
             event_type="USER_REGISTERED",
             target_resource=f"user:{new_user.id}",
-            details=f"Registered student account {normalized_email}",
+            details=f"Registered student {normalized_sid} ({normalized_email})",
             actor_id=new_user.id,
             actor_role="student",
         )
@@ -69,7 +74,6 @@ def login():
             flash("Invalid email or password.", "danger")
             return render_template("login.html", form=form)
 
-        # Reset failed attempts and regenerate session (STRIDE T-01)
         user.failed_attempts = 0
         db.session.commit()
         session.clear()
