@@ -38,15 +38,17 @@ def test_password_strength_enforced(client):
         "/register",
         data={
             "csrf_token": token,
+            "student_number": "LTU9001",
             "full_name": "Test Student",
-            "email": "weak@university.ac.uk",
+            "course": "MSc Computer Science",
+            "email": "weak@leedstrinity.ac.uk",
             "password": "password123",
             "confirm_password": "password123",
         },
         follow_redirects=True,
     )
     assert b"at least one uppercase" in resp.data
-    assert User.query.filter_by(email="weak@university.ac.uk").first() is None
+    assert User.query.filter_by(email="weak@leedstrinity.ac.uk").first() is None
 
 
 def test_role_escalation_blocked_on_registration(client):
@@ -56,15 +58,17 @@ def test_role_escalation_blocked_on_registration(client):
         "/register",
         data={
             "csrf_token": token,
+            "student_number": "LTU9002",
             "full_name": "Sneaky User",
-            "email": "sneaky@university.ac.uk",
+            "course": "MSc Cyber Security",
+            "email": "sneaky@leedstrinity.ac.uk",
             "password": "ValidPassword#2026",
             "confirm_password": "ValidPassword#2026",
             "role": "admin",
         },
         follow_redirects=True,
     )
-    user = User.query.filter_by(email="sneaky@university.ac.uk").first()
+    user = User.query.filter_by(email="sneaky@leedstrinity.ac.uk").first()
     assert user is not None
     assert user.role == "student"
 
@@ -82,21 +86,22 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
     """STRIDE T-04: Descriptions & staff notes are encrypted at rest; students never see staff notes."""
     _login(client, "student@university.ac.uk", "StudentPass#2026!")
     token = _get_csrf(client, "/cases/new")
-    secret_desc = "Confidential medical mitigation disclosure for exam board."
+    secret_desc = "Confidential disability accommodation request for lab exams."
     client.post(
         "/cases/new",
         data={
             "csrf_token": token,
-            "category": "Wellbeing",
+            "category": "Disability",
             "priority": "High",
-            "subject": "Medical Mitigation Request",
+            "subject": "Exam Accommodation Request",
             "description": secret_desc,
         },
         follow_redirects=True,
     )
 
-    case = SupportCase.query.filter_by(subject="Medical Mitigation Request").first()
+    case = SupportCase.query.filter_by(subject="Exam Accommodation Request").first()
     assert case is not None
+    assert case.status == "New"
     assert secret_desc not in case._encrypted_description
     assert case._encrypted_description.startswith("gAAAAA")
     assert case.description == secret_desc
@@ -106,7 +111,7 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
 
     _login(client, "staff@university.ac.uk", "StaffPass#2026!")
     staff_token = _get_csrf(client, f"/cases/{case.id}")
-    secret_staff_note = "INTERNAL ONLY: Escalate to Disability Advisory Team."
+    secret_staff_note = "INTERNAL ONLY: Verify disability support plan with registry."
     client.post(
         f"/cases/{case.id}",
         data={
@@ -127,10 +132,29 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
     assert secret_staff_note.encode("utf-8") not in student_view.data
 
 
-def test_student_blocked_from_admin_routes_and_audit_logged(client):
-    """STRIDE T-03 & T-06: Student accessing /admin/users gets 403 and event is audited."""
+def test_rbac_admin_delete_and_audit_logging(client):
+    """STRIDE T-03 & T-06: Student gets 403 on admin routes; Admin can delete cases with audit trail."""
     _login(client, "student@university.ac.uk", "StudentPass#2026!")
-    resp = client.get("/admin/users")
-    assert resp.status_code == 403
-    audit_entry = AuditLog.query.filter_by(event_type="LOGIN_SUCCESS").first()
-    assert audit_entry is not None
+    assert client.get("/admin/users").status_code == 403
+
+    token = _get_csrf(client, "/cases/new")
+    client.post(
+        "/cases/new",
+        data={
+            "csrf_token": token,
+            "category": "Accommodation",
+            "priority": "Medium",
+            "subject": "Halls Maintenance Escalation",
+            "description": "Heating issue reported to accommodation office.",
+        },
+        follow_redirects=True,
+    )
+    case = SupportCase.query.filter_by(subject="Halls Maintenance Escalation").first()
+    logout_token = _get_csrf(client, "/dashboard")
+    client.post("/logout", data={"csrf_token": logout_token})
+
+    _login(client, "admin@university.ac.uk", "AdminPass#2026!")
+    del_token = _get_csrf(client, f"/cases/{case.id}")
+    client.post(f"/cases/{case.id}/delete", data={"csrf_token": del_token}, follow_redirects=True)
+    assert SupportCase.query.filter_by(id=case.id).first() is None
+    assert AuditLog.query.filter_by(event_type="CASE_DELETED").first() is not None
