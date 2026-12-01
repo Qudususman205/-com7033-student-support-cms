@@ -60,7 +60,7 @@ def create_case():
             category=form.category.data,
             priority=form.priority.data,
             subject=form.subject.data.strip(),
-            status="Open",
+            status="New",
         )
         new_case.description = form.description.data.strip()
         db.session.add(new_case)
@@ -92,10 +92,9 @@ def view_case(case_id: int):
         staff_members = User.query.filter_by(role="staff", is_active=True).all()
         assign_form.staff_id.choices = [(s.id, f"{s.full_name} ({s.email})") for s in staff_members]
 
-    # Student follow-up reply
     if role == "student" and reply_form.validate_on_submit():
-        if case.status == "Resolved":
-            flash("Resolved cases cannot receive new messages.", "warning")
+        if case.status == "Closed":
+            flash("Closed cases cannot receive new messages.", "warning")
             return redirect(url_for("cases.view_case", case_id=case.id))
 
         msg = CaseMessage(case_id=case.id, sender_id=session["user_id"])
@@ -109,7 +108,6 @@ def view_case(case_id: int):
         flash("Your reply has been added.", "success")
         return redirect(url_for("cases.view_case", case_id=case.id))
 
-    # Staff / Admin case update & confidential internal notes
     if role in ("staff", "admin") and staff_form.validate_on_submit():
         old_status = case.status
         case.status = staff_form.status.data
@@ -133,7 +131,6 @@ def view_case(case_id: int):
         flash("Case updated securely.", "success")
         return redirect(url_for("cases.view_case", case_id=case.id))
 
-    # Strictly withhold internal staff notes from students (STRIDE T-04)
     visible_staff_notes = case.staff_notes if role in ("staff", "admin") else []
 
     return render_template(
