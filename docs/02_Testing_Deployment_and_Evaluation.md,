@@ -1,0 +1,76 @@
+# COM7033 Secure Software Development – Assessment 1
+## Stage 2: Project Plan, Test Report, Deployment Guide, Critical Evaluation & GenAI Disclosure
+
+**Student Name:** Qudus Olalekan Usman  
+**Module:** COM7033 – Secure Software Development  
+**Submission Date:** 7 December 2026  
+
+---
+
+## 1. SSDLC Project Plan & Risk Management Register
+
+| Phase | Deliverables | Key Security Gate | Status |
+| :--- | :--- | :--- | :--- |
+| **1. Requirements & Threat Modelling** | Functional/NFR specs, UK GDPR data classification, Trust Boundaries, STRIDE matrix (`docs/01_Requirements_and_STRIDE_Threat_Model.md`). | All 6 STRIDE categories mapped to concrete controls before coding. | Completed |
+| **2. Secure Architecture & Core Crypto** | `config.py`, `app/security.py`, `app/models.py`, `app/audit.py`. | Fernet encryption verified on sensitive fields; salted password hashing enforced. | Completed |
+| **3. RBAC, Forms & UI Implementation** | `app/forms.py`, `app/routes/` (`auth`, `cases`, `admin`), Jinja2 templates. | `@role_required` & object-level IDOR checks enforced on every route; CSRF active on all `POST` forms. | Completed |
+| **4. Automated & Security Verification** | `tests/test_security_and_workflow.py` (`pytest`). | 100% pass rate across RBAC, IDOR, CSRF, password policy, encryption, and audit tests. | Completed |
+| **5. Hardening, Evaluation & Packaging** | `docs/02_Testing_Deployment_and_Evaluation.md`, `README.md`, zipped archive. | Secrets excluded via `.env`; debug mode disabled (`debug=False`). | Completed |
+
+---
+
+## 2. Test Plan & STRIDE Verification Report
+
+| Test Case ID | Test Function (`tests/test_security_and_workflow.py`) | STRIDE Mapping | Expected Security Outcome | Actual Result |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-01** | `test_password_strength_enforced` | **T-01 (Spoofing)** | Passwords under 10 chars or lacking uppercase/digit/symbol are rejected cleanly. | **PASS** |
+| **TC-02** | `test_role_escalation_blocked_on_registration` | **T-06 (Elevation of Privilege)** | Submitting `role=admin` in registration POST payload is ignored; account forced to `student`. | **PASS** |
+| **TC-03** | `test_csrf_protection_blocks_forged_post` | **T-02 (Tampering)** | Forged `POST /login` without valid `csrf_token` returns HTTP `400 Bad Request`. | **PASS** |
+| **TC-04** | `test_encrypted_storage_and_hidden_internal_staff_notes` | **T-04 (Information Disclosure)** | `SupportCase._encrypted_description` stores Fernet ciphertext (`gAAAAA...`); student view excludes `InternalStaffNote` content. | **PASS** |
+| **TC-05** | `test_student_blocked_from_admin_routes_and_audit_logged` | **T-03 & T-06 (Repudiation / EoP)** | Student requesting `/admin/users` receives HTTP `403 Forbidden`; authentication and security events persist in `audit_logs`. | **PASS** |
+
+---
+
+## 3. Local & Production Deployment Guide
+
+### 3.1 Local Setup & Execution
+```bash
+# 1. Clone repository and create isolated virtual environment
+git clone https://github.com
+cd -com7033-student-support-cms
+python3 -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+
+# 2. Install pinned dependencies
+pip install -r requirements.txt
+
+# 3. Configure cryptographic keys in environment variables (never hardcode in Git)
+export SECRET_KEY="\$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export FERNET_KEY="\$(python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+
+# 4. Run automated security & workflow tests
+pytest -v
+
+# 5. Launch application
+python3 run.py
+```
+
+### 3.2 Production Hardening Checklist
+* **Transport Layer Security (TLS):** Deploy behind an HTTPS reverse proxy (Nginx / Caddy) with HSTS (`Strict-Transport-Security`) enabled and set `FLASK_ENV=production` so `SESSION_COOKIE_SECURE=True` activates automatically.
+* **Key Rotation & Storage:** Store `SECRET_KEY` and `FERNET_KEY` in a managed secret store (e.g., AWS Secrets Manager / Azure Key Vault) with scheduled key rotation via `MultiFernet`.
+* **Database File Permissions:** Restrict OS permissions on `instance/support_cases.db` (`chmod 600`) to the dedicated application service user.
+
+---
+
+## 4. Critical Evaluation, Limitations & Future Improvements
+* **Strengths:** Separating `CaseMessage` (student-visible replies) from `InternalStaffNote` (staff/admin-only records) at both the relational schema and query layers prevents accidental template leakage of confidential safeguarding notes. Field-level Fernet encryption protects sensitive student disclosures even if a database backup is compromised.
+* **Limitations & Residual Risks:**
+  1. *In-Memory Lockout Counter:* Account lockout (`failed_attempts >= 5`) mitigates per-account brute force, but IP-level rate limiting (`Flask-Limiter`) should be added in production to defend against distributed credential stuffing.
+  2. *Encrypted Search Trade-Off:* Encrypting `SupportCase.description` prevents SQL `LIKE` searches across case bodies; future iterations could implement blind-index HMAC tokens for searchable keywords without exposing plaintext.
+  3. *Multi-Factor Authentication (MFA):* Integrating TOTP-based 2FA (`pyotp`) for `staff` and `admin` roles would further harden privileged accounts against stolen credentials.
+
+---
+
+## 5. Generative AI Disclosure & Appendix Statement
+* **Declaration:** I acknowledge the use of **Google Gemini** to support SSDLC documentation structuring, boilerplate Flask/pytest code drafting, and debugging repository folder organisation during the development of this coursework. All architectural decisions, security controls, code integration, testing verification, and final documentation were reviewed, validated, and authored by **Qudus Olalekan Usman**.
+* **Audit Trail:** Iterative GitHub commit history (`qudususman/-com7033-student-support-cms`) and dated development screenshots document the progressive construction and verification of all modules.
