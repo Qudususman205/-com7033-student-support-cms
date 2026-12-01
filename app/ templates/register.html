@@ -3,8 +3,12 @@
 <h2>Student Account Registration</h2>
 <form method="POST">
   {{ form.hidden_tag() }}
+  <label>{{ form.student_number.label }}</label>
+  {{ form.student_number() }}
   <label>{{ form.full_name.label }}</label>
   {{ form.full_name() }}
+  <label>{{ form.course.label }}</label>
+  {{ form.course() }}
   <label>{{ form.email.label }}</label>
   {{ form.email() }}
   <label>{{ form.password.label }} (Min 10 chars, upper, lower, digit, symbol)</label>
