@@ -14,10 +14,12 @@ class User(db.Model):
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
+    student_number = db.Column(db.String(30), unique=True, nullable=True)
     full_name = db.Column(db.String(120), nullable=False)
+    course = db.Column(db.String(120), nullable=True)
     email = db.Column(db.String(150), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(256), nullable=False)
-    role = db.Column(db.String(20), nullable=False, default="student")  # student, staff, admin
+    role = db.Column(db.String(20), nullable=False, default="student")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     failed_attempts = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
@@ -40,10 +42,9 @@ class SupportCase(db.Model):
     category = db.Column(db.String(50), nullable=False)
     subject = db.Column(db.String(200), nullable=False)
     priority = db.Column(db.String(20), nullable=False, default="Medium")
-    status = db.Column(db.String(30), nullable=False, default="Open")
+    status = db.Column(db.String(30), nullable=False, default="New")
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
 
-    # Encrypted at rest via Fernet (STRIDE T-04)
     _encrypted_description = db.Column("encrypted_description", db.Text, nullable=False)
 
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
@@ -64,7 +65,6 @@ class SupportCase(db.Model):
 
 
 class CaseMessage(db.Model):
-    """Student-visible conversation thread for a support case."""
     __tablename__ = "case_messages"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -85,7 +85,6 @@ class CaseMessage(db.Model):
 
 
 class InternalStaffNote(db.Model):
-    """Confidential staff/admin notes strictly hidden from students (STRIDE T-04)."""
     __tablename__ = "internal_staff_notes"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -106,7 +105,6 @@ class InternalStaffNote(db.Model):
 
 
 class AuditLog(db.Model):
-    """Append-only security audit trail for accountability (STRIDE T-03)."""
     __tablename__ = "audit_logs"
 
     id = db.Column(db.Integer, primary_key=True)
