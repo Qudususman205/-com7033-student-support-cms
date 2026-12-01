@@ -72,7 +72,7 @@ def assign_case(case_id: int):
         if not staff_user or staff_user.role != "staff":
             abort(400)
         case.assigned_staff_id = staff_user.id
-        if case.status == "Open":
+        if case.status == "New":
             case.status = "In Progress"
         db.session.commit()
         log_event("CASE_ASSIGNED", f"case:{case.reference_code}", f"Assigned to staff:{staff_user.id}")
@@ -92,6 +92,21 @@ def archive_case(case_id: int):
     db.session.commit()
     log_event("CASE_ARCHIVED", f"case:{case.reference_code}", "Case archived by administrator")
     flash(f"Case {case.reference_code} archived.", "info")
+    return redirect(url_for("cases.dashboard"))
+
+
+@admin_bp.route("/cases/<int:case_id>/delete", methods=["POST"])
+@role_required("admin")
+def delete_case(case_id: int):
+    case = db.session.get(SupportCase, case_id)
+    if not case:
+        abort(404)
+
+    ref = case.reference_code
+    db.session.delete(case)
+    db.session.commit()
+    log_event("CASE_DELETED", f"case:{ref}", "Support case permanently deleted by administrator")
+    flash(f"Case {ref} permanently deleted.", "warning")
     return redirect(url_for("cases.dashboard"))
 
 
