@@ -1,3 +1,4 @@
+import importlib.util
 import os
 from flask import Flask, render_template
 from flask_wtf.csrf import CSRFProtect
@@ -5,6 +6,19 @@ from config import Config
 from app.models import User, db
 
 csrf = CSRFProtect()
+
+
+def _load_blueprint(filename: str, attr_name: str):
+    """Locate and load a route file anywhere inside app/ regardless of folder spacing."""
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+    for root, _dirs, files in os.walk(app_dir):
+        if filename in files:
+            full_path = os.path.join(root, filename)
+            spec = importlib.util.spec_from_file_location(attr_name, full_path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return getattr(module, attr_name)
+    raise FileNotFoundError(f"Could not find {filename} inside {app_dir}")
 
 
 def create_app(config_class=Config) -> Flask:
@@ -31,13 +45,9 @@ def create_app(config_class=Config) -> Flask:
         )
         return response
 
-    from app.routes.auth import auth_bp
-    from app.routes.cases import cases_bp
-    from app.routes.admin import admin_bp
-
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(cases_bp)
-    app.register_blueprint(admin_bp)
+    app.register_blueprint(_load_blueprint("auth.py", "auth_bp"))
+    app.register_blueprint(_load_blueprint("cases.py", "cases_bp"))
+    app.register_blueprint(_load_blueprint("admin.py", "admin_bp"))
 
     @app.errorhandler(403)
     def forbidden_error(_error):
@@ -65,7 +75,13 @@ def _seed_default_accounts() -> None:
     staff = User(full_name="Dr. Sarah Jenkins", email="staff@university.ac.uk", role="staff")
     staff.set_password("StaffPass#2026!")
 
-    student = User(full_name="Qudus Usman", email="student@university.ac.uk", role="student")
+    student = User(
+        student_number="LTU2026001",
+        full_name="Qudus Usman",
+        course="MSc Computer Science",
+        email="student@university.ac.uk",
+        role="student",
+    )
     student.set_password("StudentPass#2026!")
 
     db.session.add_all([admin, staff, student])
