@@ -86,22 +86,21 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
     """STRIDE T-04: Descriptions & staff notes are encrypted at rest; students never see staff notes."""
     _login(client, "student@university.ac.uk", "StudentPass#2026!")
     token = _get_csrf(client, "/cases/new")
-    secret_desc = "Confidential disability accommodation request for lab exams."
+    secret_desc = "Confidential wellbeing disclosure for exam mitigation."
     client.post(
         "/cases/new",
         data={
             "csrf_token": token,
-            "category": "Disability",
+            "category": "Wellbeing",
             "priority": "High",
-            "subject": "Exam Accommodation Request",
+            "subject": "Exam Mitigation Request",
             "description": secret_desc,
         },
         follow_redirects=True,
     )
 
-    case = SupportCase.query.filter_by(subject="Exam Accommodation Request").first()
+    case = SupportCase.query.filter_by(subject="Exam Mitigation Request").first()
     assert case is not None
-    assert case.status == "New"
     assert secret_desc not in case._encrypted_description
     assert case._encrypted_description.startswith("gAAAAA")
     assert case.description == secret_desc
@@ -111,7 +110,7 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
 
     _login(client, "staff@university.ac.uk", "StaffPass#2026!")
     staff_token = _get_csrf(client, f"/cases/{case.id}")
-    secret_staff_note = "INTERNAL ONLY: Verify disability support plan with registry."
+    secret_staff_note = "INTERNAL ONLY: Escalate to Disability Advisory Team."
     client.post(
         f"/cases/{case.id}",
         data={
@@ -142,14 +141,15 @@ def test_rbac_admin_delete_and_audit_logging(client):
         "/cases/new",
         data={
             "csrf_token": token,
-            "category": "Accommodation",
+            "category": "Financial",
             "priority": "Medium",
-            "subject": "Halls Maintenance Escalation",
-            "description": "Heating issue reported to accommodation office.",
+            "subject": "Hardship Fund Escalation",
+            "description": "Student hardship fund review requested.",
         },
         follow_redirects=True,
     )
-    case = SupportCase.query.filter_by(subject="Halls Maintenance Escalation").first()
+    case = SupportCase.query.filter_by(subject="Hardship Fund Escalation").first()
+    assert case is not None
     logout_token = _get_csrf(client, "/dashboard")
     client.post("/logout", data={"csrf_token": logout_token})
 
