@@ -153,6 +153,6 @@ def test_rbac_admin_delete_and_audit_logging(client):
 
     _login(client, "admin@university.ac.uk", "AdminPass#2026!")
     del_token = _get_csrf(client, f"/cases/{case.id}")
-    client.post(f"/cases/{case.id}/delete", data={"csrf_token": del_token}, follow_redirects=True)
-    assert SupportCase.query.filter_by(id=case.id).first() is None
-    assert AuditLog.query.filter_by(event_type="CASE_DELETED").first() is not None
+    client.post(f"/admin/cases/{case.id}/delete", data={"csrf_token": del_token}, follow_redirects=True)
+ assert SupportCase.query.filter_by(id=case.id).first() is None
+ assert AuditLog.query.filter_by(event_type="CASE_DELETED").first() is not None
