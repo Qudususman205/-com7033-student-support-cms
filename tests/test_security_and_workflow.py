@@ -14,21 +14,24 @@ def client():
 
 
 def _get_csrf(client, url):
-    resp = client.get(url)
+    resp = client.get(url, follow_redirects=True)
     html = resp.data.decode("utf-8")
     match = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', html)
     if not match:
         match = re.search(r'value="([^"]+)"[^>]*name="csrf_token"', html)
-    return match.group(1) if match else ""
+    assert match is not None, f"No CSRF token found at {url}. HTML: {html[:300]}"
+    return match.group(1)
 
 
 def _login(client, email, password):
     token = _get_csrf(client, "/login")
-    return client.post(
+    resp = client.post(
         "/login",
         data={"csrf_token": token, "email": email, "password": password},
         follow_redirects=True,
     )
+    assert b"Sign Out" in resp.data, f"Login failed for {email}. Response: {resp.data.decode('utf-8')[:300]}"
+    return resp
 
 
 def test_password_strength_enforced(client):
@@ -87,7 +90,7 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
     _login(client, "student@university.ac.uk", "StudentPass#2026!")
     token = _get_csrf(client, "/cases/new")
     secret_desc = "Confidential wellbeing disclosure for exam mitigation."
-    client.post(
+    create_resp = client.post(
         "/cases/new",
         data={
             "csrf_token": token,
@@ -100,7 +103,7 @@ def test_encrypted_storage_and_hidden_internal_staff_notes(client):
     )
 
     case = SupportCase.query.filter_by(subject="Exam Mitigation Request").first()
-    assert case is not None
+    assert case is not None, f"Case not created. Page HTML: {create_resp.data.decode('utf-8')[:400]}"
     assert secret_desc not in case._encrypted_description
     assert case._encrypted_description.startswith("gAAAAA")
     assert case.description == secret_desc
@@ -137,7 +140,7 @@ def test_rbac_admin_delete_and_audit_logging(client):
     assert client.get("/admin/users").status_code == 403
 
     token = _get_csrf(client, "/cases/new")
-    client.post(
+    create_resp = client.post(
         "/cases/new",
         data={
             "csrf_token": token,
@@ -149,7 +152,7 @@ def test_rbac_admin_delete_and_audit_logging(client):
         follow_redirects=True,
     )
     case = SupportCase.query.filter_by(subject="Hardship Fund Escalation").first()
-    assert case is not None
+    assert case is not None, f"Case not created. Page HTML: {create_resp.data.decode('utf-8')[:400]}"
     logout_token = _get_csrf(client, "/dashboard")
     client.post("/logout", data={"csrf_token": logout_token})
 
