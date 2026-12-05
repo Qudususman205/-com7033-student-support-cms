@@ -12,7 +12,7 @@ def _find_template_dir() -> str:
     """Locate the templates directory inside app/ even if folder name has trailing spaces."""
     app_dir = os.path.dirname(os.path.abspath(__file__))
     for root, _dirs, files in os.walk(app_dir):
-        if "base.html" in files and "login.html" in files:
+        if "create_case.html" in files and "case_detail.html" in files:
             return root
     return os.path.join(app_dir, "templates")
 
