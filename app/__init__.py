@@ -8,6 +8,15 @@ from app.models import User, db
 csrf = CSRFProtect()
 
 
+def _find_template_dir() -> str:
+    """Locate the templates directory inside app/ even if folder name has trailing spaces."""
+    app_dir = os.path.dirname(os.path.abspath(__file__))
+    for root, _dirs, files in os.walk(app_dir):
+        if "base.html" in files and "login.html" in files:
+            return root
+    return os.path.join(app_dir, "templates")
+
+
 def _load_blueprint(filename: str, attr_name: str):
     """Locate and load a route file anywhere inside app/ regardless of folder spacing."""
     app_dir = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +32,7 @@ def _load_blueprint(filename: str, attr_name: str):
 
 def create_app(config_class=Config) -> Flask:
     """Application factory with hardened security headers and RBAC blueprints."""
-    app = Flask(__name__)
+    app = Flask(__name__, template_folder=_find_template_dir())
     app.config.from_object(config_class)
 
     os.makedirs(app.instance_path, exist_ok=True)
