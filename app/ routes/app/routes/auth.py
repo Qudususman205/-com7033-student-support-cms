@@ -76,7 +76,10 @@ def login():
 
         user.failed_attempts = 0
         db.session.commit()
+        csrf_val = session.get("csrf_token")
         session.clear()
+        if csrf_val:
+            session["csrf_token"] = csrf_val
         session.permanent = True
         session["user_id"] = user.id
         session["user_role"] = user.role
